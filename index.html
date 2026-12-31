@@ -529,9 +529,29 @@ body::before{background:rgba(6,4,18,.05)}
     try{ localStorage.setItem('pity', pity); localStorage.setItem('pity100', pity100); localStorage.setItem('pity200', pity200); localStorage.setItem('total', total += n); }catch(e){}
     return idx.map(function(i){ return [i, 'نمونه']; });
   }
+  var API = qs.get('api');
+  if (!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(API || '')) API = null;
+  var live = !!(API && tg && tg.initData);
+  function say(t){ try{ tg.showAlert(t); }catch(e){ alert(t); } }
+  function ask(n){
+    return fetch(API + '/spin', {method:'POST', body:JSON.stringify({init:tg.initData, n:n})})
+      .then(function(r){ return r.json(); });
+  }
+  function show(j){
+    renderPity(j.p);
+    var bd = $('badge'); bd.style.display = 'inline-block'; bd.textContent = '🎟 بلیط باقی‌مانده: ' + fa(j.tk);
+  }
   function spin(n){
     if (busy) return;
     unlockSound();
+    if (live){
+      busy = true; setButtons(true);
+      ask(n).then(function(j){
+        if (j.error){ busy = false; setButtons(false); say(j.error); return; }
+        show(j); play(j.x);
+      }).catch(function(){ busy = false; setButtons(false); say('ارتباط با بات برقرار نشد. دوباره «گردونه» رو بنویس.'); });
+      return;
+    }
     if (inTg && tg.sendData) { tg.sendData(JSON.stringify({n:n})); return; }   // قرعه‌کشی تو ربات انجام می‌شه
     var res = simulate(n); renderPity([pity100, pity200, total]); play(res);
   }
@@ -543,6 +563,7 @@ body::before{background:rgba(6,4,18,.05)}
   // ---------- حالت‌ها ----------
   renderPity((played && played.p) || cfg.p || (inTg ? [0,0,0] : [pity100, pity200, total]));
   var badge = $('badge');
+  if (live) ask(0).then(function(j){ if (!j.error) show(j); }).catch(function(){});
   if (played){
     b1.classList.add('hidden'); b10.classList.add('hidden'); $('gnote').classList.add('hidden');
     replay.classList.remove('hidden'); closeBtn.classList.remove('hidden');
